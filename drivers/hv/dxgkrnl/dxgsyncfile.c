@@ -219,6 +219,11 @@ int dxgkio_open_syncobj_from_syncfile(struct dxgprocess *process,
 		goto cleanup;
 	}
 	pt = to_syncpoint(dmafence);
+	if (pt == NULL) {
+		DXG_ERR("failed to get syncpoint from dmafence");
+		ret = -EINVAL;
+		goto cleanup;
+	}
 	if (pt->shared_syncobj == NULL) {
 		DXG_ERR("Sync object is not shared");
 		goto cleanup;
@@ -297,9 +302,14 @@ int dxgkio_open_syncobj_from_syncfile(struct dxgprocess *process,
 cleanup:
 	if (dmafence)
 		dma_fence_put(dmafence);
-	if (ret) {
-		if (syncobj) 
+	if (syncobj) {
+		if (ret) {
 			dxgsyncobject_destroy(process, syncobj);
+			if (openargs.sync_object.v)
+				dxgvmb_send_destroy_sync_object(process, openargs.sync_object);
+		} else {
+			kref_put(&syncobj->syncobj_kref, dxgsyncobject_release);
+		}
 	}
 	if (adapter)
 		dxgadapter_release_lock_shared(adapter);
@@ -338,6 +348,11 @@ int dxgkio_wait_sync_file(struct dxgprocess *process, void *__user inargs)
 		goto cleanup;
 	}
 	pt = to_syncpoint(dmafence);
+	if (pt == NULL) {
+		DXG_ERR("failed to get syncpoint from dmafence");
+		ret = -EINVAL;
+		goto cleanup;
+	}
 
 	device = dxgprocess_device_by_object_handle(process,
 						    HMGRENTRY_TYPE_DXGCONTEXT,
