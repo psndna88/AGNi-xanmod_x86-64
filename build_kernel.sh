@@ -76,10 +76,15 @@ for i in "${!CONFIGS[@]}"; do
 
     cp -f $KERNELDIR/CONFIGS/agni/$CONFIG $KERNELDIR/.config
     if [ "$CCACHE_PREFIX" = "" ]; then
-        KBUILD_BUILD_TIMESTAMP='' make -j`nproc --ignore=2` deb-pkg
+        KBUILD_BUILD_TIMESTAMP='' make -j`nproc --ignore=2` deb-pkg || exit 1
     else
-        KBUILD_BUILD_TIMESTAMP='' $DISTCC_WRAPPER make -j$(distcc -j) deb-pkg
+        KBUILD_BUILD_TIMESTAMP='' $DISTCC_WRAPPER make -j$(distcc -j) deb-pkg || exit 1
     fi
+    
+    KVER=$(make -s kernelrelease)
+    SIG_HASH=$(sed -n 's/^CONFIG_MODULE_SIG_HASH="\([^"]*\)"/\1/p' "$KERNELDIR/.config")
+    SIG_HASH="${SIG_HASH:-sha512}"
+
     if [ $SYNC_CONFIG -eq 1 ]; then # SYNC CONFIG
         cp -f $KERNELDIR/.config $KERNELDIR/CONFIGS/agni/$CONFIG
     fi
@@ -89,6 +94,12 @@ for i in "${!CONFIGS[@]}"; do
     rm -rf $KERNELDIR/DEB_TEMP 2>/dev/null
     mkdir $KERNELDIR/DEB_TEMP
     mv -f $KERNELDIR/../linux*.deb $KERNELDIR/DEB_TEMP/
+    cat > "$KERNELDIR/DEB_TEMP/signing.env" <<EOF
+KVER="$KVER"
+SIG_HASH="$SIG_HASH"
+EOF
+    [ -x "$KERNELDIR/scripts/sign-file" ] && cp -f "$KERNELDIR/scripts/sign-file" "$KERNELDIR/DEB_TEMP/"
+    [ -f "$KERNELDIR/scripts/sign-file.c" ] && cp -f "$KERNELDIR/scripts/sign-file.c" "$KERNELDIR/DEB_TEMP/"
     cp -f scripts/package/install_agni.sh $KERNELDIR/DEB_TEMP/
     chmod +x $KERNELDIR/DEB_TEMP/install_agni.sh
     makeself --gzip --threads $BUILDJOBS --needroot --nomd5 --nocrc --quiet $KERNELDIR/DEB_TEMP/ AGNi-kernel-$AGNI_VERSION-debian-$AGNI_KERNEL_LINUX-$AGNI_BUILD_TYPE.run AGNi_kernel_x86-64 ./install_agni.sh
