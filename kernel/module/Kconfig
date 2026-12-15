@@ -416,6 +416,17 @@ config MODULE_ALLOW_MISSING_NAMESPACE_IMPORTS
 
 	  If unsure, say N.
 
+config MODULE_ALLOW_OOT_UNTAINTED
+	bool "Do not taint kernel when loading out-of-tree modules"
+	default y
+	help
+	  By default, loading any module built outside the kernel source tree
+	  (missing the "intree" modinfo tag) sets the TAINT_OOT_MODULE ('O')
+	  taint flag. Enable this option to skip setting TAINT_OOT_MODULE when
+	  loading out-of-tree modules.
+
+	  If unsure, say N.
+
 config MODPROBE_PATH
 	string "Path to modprobe binary"
 	default "/sbin/modprobe"

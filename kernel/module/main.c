@@ -2583,7 +2583,7 @@ static void module_augment_kernel_taints(struct module *mod, struct load_info *i
 	int prev_taint = test_taint(TAINT_PROPRIETARY_MODULE);
 	size_t i;
 
-	if (!get_modinfo(info, "intree")) {
+	if (!IS_ENABLED(CONFIG_MODULE_ALLOW_OOT_UNTAINTED) && !get_modinfo(info, "intree")) {
 		if (!test_taint(TAINT_OOT_MODULE))
 			pr_warn("%s: loading out-of-tree module taints kernel.\n",
 				mod->name);
